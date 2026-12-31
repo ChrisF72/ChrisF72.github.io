@@ -39,13 +39,14 @@
     justify-content: center; gap: 12px; opacity: 0; visibility: hidden; transition: opacity .8s; }
   #barre.la { opacity: 1; visibility: visible; }
   #barre button { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid #fff4dc55; background: #0b1030cc; font-weight: 600; }
+  @media (max-height: 480px) { h1 { font-size: 2rem; } #voeux p { margin-top: 4px; font-size: .95rem; } }
   @media (prefers-reduced-motion: reduce) { #activer { animation: none; } #voeux { transition: none; } }
 </style>
 </head>
 <body>
 <canvas id="ciel" aria-hidden="true"></canvas>
 
-<button id="activer">🔊 Touche pour le son</button>
+<button id="activer">🔊 Touche l'écran, ça va péter !</button>
 
 <div id="voeux" aria-live="polite"></div>
 
@@ -59,10 +60,10 @@
 const $ = id => document.getElementById(id);
 const vue = $('ciel'), v = vue.getContext('2d');
 const feu = document.createElement('canvas'), f = feu.getContext('2d');       // traînées
-const fond = document.createElement('canvas'), relief = document.createElement('canvas');
+const fond = document.createElement('canvas'), relief = document.createElement('canvas'), chiffre = document.createElement('canvas');
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TEINTES = [42, 8, 200, 330, 150, 275, 28];
-const MAX = 2600;
+const MAX = 3200;
 const hasard = (a, b) => a + Math.random() * (b - a);
 const choix = t => t[Math.random() * t.length | 0];
 let L, H, mer, parti = false;
@@ -72,7 +73,7 @@ let fusees = [], etincelles = [], eclairs = [];
 function decor() {
   const d = Math.min(devicePixelRatio || 1, 2);
   L = innerWidth; H = innerHeight; mer = H * .8;
-  for (const c of [vue, feu, fond, relief]) {
+  for (const c of [vue, feu, fond, relief, chiffre]) {
     c.width = L * d; c.height = H * d;
     c.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
   }
@@ -92,6 +93,19 @@ function decor() {
     const x = hasard(0, L), y = mer - Math.pow(Math.random(), 2) * (mer - crete(x)) * .8 - 2;
     r.fillStyle = choix(['#ffd98a', '#ffb65c', '#fff1cf']); r.globalAlpha = hasard(.4, 1); r.fillRect(x, y, 1.8, 1.8);
   }
+  dessinerAnnee();
+}
+
+/* « 2027 » plein, dessiné devant les feux pour rester lisible. */
+const echelle = () => Math.min(L * .9, 720, H * .36 / 110 * 300) / 300;
+function dessinerAnnee() {
+  const k = chiffre.getContext('2d'), e = echelle(), y = H * .3 + 5 * e;
+  k.font = `900 ${118 * e}px "Trebuchet MS", Arial, sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.lineJoin = 'round';
+  k.strokeStyle = '#070b24'; k.lineWidth = 16 * e; k.shadowColor = '#070b24'; k.shadowBlur = 40 * e;
+  k.strokeText('2027', L / 2, y, 292 * e);
+  const g = k.createLinearGradient(0, y - 50 * e, 0, y + 50 * e);
+  g.addColorStop(0, '#fff3c4'); g.addColorStop(.5, '#ffc93c'); g.addColorStop(1, '#ff9a1f');
+  k.shadowColor = '#ffb02e'; k.shadowBlur = 22 * e; k.fillStyle = g; k.fillText('2027', L / 2, y, 292 * e);
 }
 
 /* ---------- Sons fabriqués par le téléphone (aucun fichier à charger) ---------- */
@@ -130,7 +144,7 @@ const claque = () => { souffle('bandpass', hasard(900, 2200), 1.5, .09); note(22
 
 /* ---------- Feux d'artifice ---------- */
 function tirer(x = hasard(L * .12, L * .88), y = hasard(H * .1, H * .42), genre) {
-  if (fusees.length > 12) return;
+  if (fusees.length > 12 && genre !== 'annee') return;
   const depart = L / 2 + (x - L / 2) * .7;
   fusees.push({ x0: depart, x, y, t: 0, duree: hasard(.75, 1.05), teinte: choix(TEINTES), genre: genre || choix(['boule', 'boule', 'saule', 'anneau', 'double']) });
   note(420, 1500, .035, .7);
@@ -156,7 +170,8 @@ function annee(cx, cy) {
   const c = document.createElement('canvas'), k = c.getContext('2d', { willReadFrequently: true });
   c.width = 300; c.height = 110;
   k.font = '900 118px "Trebuchet MS", Arial, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('2027', 150, 60, 292);
-  const p = k.getImageData(0, 0, 300, 110).data, ech = Math.min(L * .9, 720) / 300;
+  const p = k.getImageData(0, 0, 300, 110).data, ech = echelle();
+  visible ||= .01;
   for (let y = 0; y < 110; y += 4) for (let x = 0; x < 300; x += 4) if (p[(y * 300 + x) * 4 + 3] > 128)
     etincelles.push({ x: cx, y: cy, px: cx, py: cy, bx: cx + (x - 150) * ech, by: cy + (y - 55) * ech, vx: 0, vy: 0,
       vie: 5.5, reste: hasard(4.6, 5.5), teinte: hasard(30, 42), clair: hasard(50, 58), taille: 2.8, poids: 70 });
@@ -164,6 +179,7 @@ function annee(cx, cy) {
 }
 let mitraille = 0, prochain = 0;
 function chapelet() { mitraille = Math.min(mitraille + 26, 60); }
+function salve() { for (let i = 0; i < (calme ? 2 : 9); i++) setTimeout(tirer, i * 130); }
 function petard() {
   const x = hasard(L * .08, L * .92), y = hasard(H * .9, H * .97);
   for (let i = 0; i < 16; i++) grain(x, y, hasard(-150, 150), hasard(-230, 20), hasard(.2, .5), hasard(18, 50), 78, 2, 300);
@@ -172,12 +188,13 @@ function petard() {
 }
 
 /* ---------- Animation ---------- */
-let avant = 0, attente = 0;
+let visible = 0, avant = 0, attente = 0, pause = 6;
 function image(ms) {
   requestAnimationFrame(image);
   const dt = Math.min((ms - avant) / 1000, .05); avant = ms;
   if (parti) {
-    if ((attente -= dt) < 0) { tirer(); if (!calme && Math.random() < .35) setTimeout(tirer, 220); attente = calme ? 2.2 : hasard(.55, 1.5); }
+    if ((attente -= dt) < 0) { tirer(); if (!calme && Math.random() < .5) setTimeout(tirer, 160); attente = calme ? 2.2 : hasard(.25, .8); }
+    if (!calme && (pause -= dt) < 0) { chapelet(); pause = hasard(5, 9); }
     if (mitraille > 0 && (prochain -= dt) < 0) { petard(); mitraille--; prochain = hasard(.03, .16); }
   }
   f.globalCompositeOperation = 'destination-out';
@@ -216,6 +233,7 @@ function image(ms) {
   });
   v.drawImage(feu, 0, 0, L, H);
   v.globalCompositeOperation = 'source-over';
+  if (visible) { visible = Math.min(1, visible + dt * .9); v.globalAlpha = visible; v.drawImage(chiffre, 0, 0, L, H); v.globalAlpha = 1; }
   v.drawImage(relief, 0, 0, L, H);
   /* Reflet dans l'eau : le ciel recopié à l'envers, bande par bande. */
   const d = vue.width / L, n = 26, h = (H - mer) / n;
@@ -232,24 +250,26 @@ function image(ms) {
 
 /* ---------- Commandes ---------- */
 function lancer() {
-  parti = true; attente = 3.6;
-  chapelet();
+  parti = true; attente = 2.6;
+  chapelet(); salve();
   setTimeout(() => tirer(L * .25, H * .3, 'boule'), 700);
   setTimeout(() => tirer(L * .75, H * .24, 'saule'), 1100);
   const grand = () => tirer(L / 2, H * .3, 'annee');
-  setTimeout(grand, 2000); setInterval(grand, 22000);
+  setTimeout(grand, 2000); setInterval(grand, 15000);
   setTimeout(() => {
     $('voeux').innerHTML = '<h1>Bonne année !</h1><p>Santé, bonheur et plein de belles surprises pour 2027.</p><p class="signe">Chris</p>';
     $('voeux').classList.add('la');
   }, 3600);
 }
-/* Les téléphones interdisent le son avant le premier toucher : l'image part seule, le son au premier geste. */
-function activerSon() {
-  if (!$('activer')) return;
-  try { ouvrirSon(); } catch { audio = null; }
+/* Son dès l'ouverture si le navigateur l'autorise ; sinon il l'interdit jusqu'au premier toucher, n'importe où. */
+function sonPret() {
+  if (!$('activer') || !audio || audio.state !== 'running') return;
   $('activer').remove(); $('barre').classList.add('la');
   removeEventListener('click', activerSon);
-  setTimeout(() => { chapelet(); tirer(); tirer(); }, 120);
+  chapelet(); salve();
+}
+function activerSon() {
+  try { audio ? audio.resume() : ouvrirSon(); audio.onstatechange = sonPret; sonPret(); } catch { $('activer').remove(); }
 }
 addEventListener('click', activerSon);
 vue.addEventListener('pointerdown', e => { if (parti) tirer(e.clientX, Math.min(e.clientY, mer * .85)); });
@@ -262,7 +282,7 @@ $('son').onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
 addEventListener('resize', decor);
-decor(); requestAnimationFrame(image); lancer();
+decor(); requestAnimationFrame(image); lancer(); activerSon();
 </script>
 </body>
 </html>
