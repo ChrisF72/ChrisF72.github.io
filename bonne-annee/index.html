@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070b24">
+<meta property="og:title" content="Une petite surprise de Chris 🎁">
+<meta property="og:description" content="Monte le son et touche l'écran !">
+<title>Une petite surprise de Chris</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #070b24; color: #fff4dc; }
+  body { font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", Roboto, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+  #accueil { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 28px;
+    padding: 24px; text-align: center; transition: opacity .6s, visibility .6s; }
+  #accueil.parti { opacity: 0; visibility: hidden; }
+  #accueil p { font-size: clamp(1.15rem, 5vw, 1.5rem); line-height: 1.45; max-width: 20em; text-wrap: balance; }
+  #ouvrir { border: 0; border-radius: 999px; padding: 20px 34px; font-size: clamp(1.15rem, 5vw, 1.4rem); font-weight: 700;
+    color: #2b1200; background: #ffc247; box-shadow: 0 0 0 6px #ffc24733, 0 0 60px #ff9d2e88; animation: pouls 1.8s ease-in-out infinite; }
+  @keyframes pouls { 50% { transform: scale(1.05); } }
+
+  #voeux { position: fixed; left: 0; right: 0; top: 50%; padding: 0 20px; text-align: center; pointer-events: none;
+    opacity: 0; transform: translateY(24px); transition: opacity 1.2s, transform 1.2s; text-shadow: 0 2px 18px #070b24, 0 0 4px #070b24; }
+  #voeux.la { opacity: 1; transform: none; }
+  h1 { font-size: clamp(2.6rem, 13vw, 6rem); line-height: 1; font-weight: 800; letter-spacing: -.02em; color: #ffd577; }
+  #voeux p { margin-top: 14px; font-size: clamp(1.05rem, 4.6vw, 1.5rem); line-height: 1.4; text-wrap: balance; }
+  #voeux .signe { font-weight: 700; color: #ffd577; }
+
+  #barre { position: fixed; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex;
+    justify-content: center; gap: 12px; opacity: 0; visibility: hidden; transition: opacity .8s; }
+  #barre.la { opacity: 1; visibility: visible; }
+  #barre button { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid #fff4dc55; background: #0b1030cc; font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { #ouvrir { animation: none; } #voeux { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="ciel" aria-hidden="true"></canvas>
+
+<div id="accueil">
+  <p>Chris t'a préparé une petite surprise.<br>Monte le son 🔊</p>
+  <button id="ouvrir">Ouvrir ma surprise 🎁</button>
+</div>
+
+<div id="voeux" aria-live="polite"></div>
+
+<div id="barre">
+  <button id="petards">🧨 Pétards</button>
+  <button id="son" aria-pressed="true">🔊 Son</button>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const vue = $('ciel'), v = vue.getContext('2d');
+const feu = document.createElement('canvas'), f = feu.getContext('2d');       // traînées
+const fond = document.createElement('canvas'), relief = document.createElement('canvas');
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TEINTES = [42, 8, 200, 330, 150, 275, 28];
+const MAX = 2600;
+const hasard = (a, b) => a + Math.random() * (b - a);
+const choix = t => t[Math.random() * t.length | 0];
+let L, H, mer, parti = false;
+let fusees = [], etincelles = [], eclairs = [];
+
+/* ---------- Décor : ciel, collines et rade ---------- */
+function decor() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  L = innerWidth; H = innerHeight; mer = H * .8;
+  for (const c of [vue, feu, fond, relief]) {
+    c.width = L * d; c.height = H * d;
+    c.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
+  }
+  const b = fond.getContext('2d'), g = b.createLinearGradient(0, 0, 0, mer);
+  g.addColorStop(0, '#050818'); g.addColorStop(.65, '#101a45'); g.addColorStop(1, '#2c2a5c');
+  b.fillStyle = g; b.fillRect(0, 0, L, H);
+  for (let i = 0; i < L * mer / 3200; i++) {
+    b.fillStyle = `rgba(255,255,255,${hasard(.15, .8)})`;
+    b.fillRect(hasard(0, L), hasard(0, mer * .8), 1.2, 1.2);
+  }
+  const r = relief.getContext('2d');
+  const crete = x => mer - H * (.035 + .05 * Math.pow(Math.sin(x / L * 3.1 + .25), 2) + .012 * Math.sin(x / L * 17));
+  r.fillStyle = '#060919'; r.beginPath(); r.moveTo(0, mer);
+  for (let x = 0; x <= L + 4; x += 4) r.lineTo(x, crete(x));
+  r.lineTo(L, mer); r.fill();
+  for (let i = 0; i < L / 7; i++) {
+    const x = hasard(0, L), y = mer - Math.pow(Math.random(), 2) * (mer - crete(x)) * .8 - 2;
+    r.fillStyle = choix(['#ffd98a', '#ffb65c', '#fff1cf']); r.globalAlpha = hasard(.4, 1); r.fillRect(x, y, 1.8, 1.8);
+  }
+}
+
+/* ---------- Sons fabriqués par le téléphone (aucun fichier à charger) ---------- */
+let audio, sortie, bruit, sonActif = true;
+function ouvrirSon() {
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  audio = new C();
+  const comp = audio.createDynamicsCompressor();
+  sortie = audio.createGain(); sortie.gain.value = .8;
+  sortie.connect(comp); comp.connect(audio.destination);
+  bruit = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const t = bruit.getChannelData(0);
+  for (let i = 0; i < t.length; i++) t[i] = Math.random() * 2 - 1;
+  audio.resume();
+}
+const audible = () => audio && sonActif && audio.state === 'running';
+function souffle(type, freq, force, duree, retard = 0) {
+  if (!audible()) return;
+  const t = audio.currentTime + retard, s = audio.createBufferSource(), q = audio.createBiquadFilter(), g = audio.createGain();
+  s.buffer = bruit; q.type = type; q.frequency.setValueAtTime(freq, t);
+  if (type === 'lowpass') q.frequency.exponentialRampToValueAtTime(80, t + duree);
+  g.gain.setValueAtTime(force, t); g.gain.exponentialRampToValueAtTime(.001, t + duree);
+  s.connect(q); q.connect(g); g.connect(sortie); s.start(t, Math.random() * .4, duree);
+}
+function note(de, a, force, duree) {
+  if (!audible()) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.setValueAtTime(de, t); o.frequency.exponentialRampToValueAtTime(a, t + duree);
+  g.gain.setValueAtTime(force, t); g.gain.exponentialRampToValueAtTime(.001, t + duree);
+  o.connect(g); g.connect(sortie); o.start(t); o.stop(t + duree);
+}
+const boum = f => { souffle('lowpass', 1400, .9 * f, 1); note(130, 38, .9 * f, .5); };
+const crepite = () => { for (let i = 0; i < 9; i++) souffle('highpass', 3500, .14, .04, .35 + Math.random() * .9); };
+const claque = () => { souffle('bandpass', hasard(900, 2200), 1.5, .09); note(220, 60, .35, .06); };
+
+/* ---------- Feux d'artifice ---------- */
+function tirer(x = hasard(L * .12, L * .88), y = hasard(H * .1, H * .42), genre) {
+  if (fusees.length > 12) return;
+  const depart = L / 2 + (x - L / 2) * .7;
+  fusees.push({ x0: depart, x, y, t: 0, duree: hasard(.75, 1.05), teinte: choix(TEINTES), genre: genre || choix(['boule', 'boule', 'saule', 'anneau', 'double']) });
+  note(420, 1500, .035, .7);
+}
+function grain(x, y, vx, vy, vie, teinte, clair = 65, taille = 2, poids = 60) {
+  if (etincelles.length < MAX) etincelles.push({ x, y, px: x, py: y, vx, vy, vie, reste: vie, teinte, clair, taille, poids });
+}
+function eclater({ x, y, teinte, genre }) {
+  const R = Math.min(L, H) * .52;
+  if (genre === 'annee') { annee(x, y); boum(1); crepite(); return; }
+  const n = genre === 'anneau' ? 60 : 110;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2 + hasard(-.05, .05);
+    const s = genre === 'anneau' ? R * .85 : R * Math.sqrt(Math.random()) * (genre === 'double' && i % 2 ? .5 : 1);
+    const t = genre === 'double' && i % 2 ? teinte + 150 : genre === 'saule' ? 42 : teinte;
+    grain(x, y, Math.cos(a) * s, Math.sin(a) * s, genre === 'saule' ? hasard(1.8, 2.8) : hasard(1, 1.8), t + hasard(-10, 10), hasard(58, 80), 2.2, genre === 'saule' ? 95 : 55);
+  }
+  eclairs.push({ x, y, r: R * .8, teinte, reste: .25 });
+  boum(hasard(.55, .9)); if (Math.random() < .5) crepite();
+}
+/* Une fusée dont les étincelles dessinent « 2027 ». */
+function annee(cx, cy) {
+  const c = document.createElement('canvas'), k = c.getContext('2d', { willReadFrequently: true });
+  c.width = 300; c.height = 110;
+  k.font = '900 118px "Trebuchet MS", Arial, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('2027', 150, 60, 292);
+  const p = k.getImageData(0, 0, 300, 110).data, ech = Math.min(L * .9, 720) / 300;
+  for (let y = 0; y < 110; y += 4) for (let x = 0; x < 300; x += 4) if (p[(y * 300 + x) * 4 + 3] > 128)
+    etincelles.push({ x: cx, y: cy, px: cx, py: cy, bx: cx + (x - 150) * ech, by: cy + (y - 55) * ech, vx: 0, vy: 0,
+      vie: 5.5, reste: hasard(4.6, 5.5), teinte: hasard(30, 42), clair: hasard(50, 58), taille: 2.8, poids: 70 });
+  eclairs.push({ x: cx, y: cy, r: L * .6, teinte: 42, reste: .3 });
+}
+let mitraille = 0, prochain = 0;
+function chapelet() { mitraille = Math.min(mitraille + 26, 60); }
+function petard() {
+  const x = hasard(L * .08, L * .92), y = hasard(H * .9, H * .97);
+  for (let i = 0; i < 16; i++) grain(x, y, hasard(-150, 150), hasard(-230, 20), hasard(.2, .5), hasard(18, 50), 78, 2, 300);
+  eclairs.push({ x, y, r: 60, teinte: 35, reste: .12 });
+  claque();
+}
+
+/* ---------- Animation ---------- */
+let avant = 0, attente = 0;
+function image(ms) {
+  requestAnimationFrame(image);
+  const dt = Math.min((ms - avant) / 1000, .05); avant = ms;
+  if (parti) {
+    if ((attente -= dt) < 0) { tirer(); if (!calme && Math.random() < .35) setTimeout(tirer, 220); attente = calme ? 2.2 : hasard(.55, 1.5); }
+    if (mitraille > 0 && (prochain -= dt) < 0) { petard(); mitraille--; prochain = hasard(.03, .16); }
+  }
+  f.globalCompositeOperation = 'destination-out';
+  f.fillStyle = `rgba(0,0,0,${1 - Math.pow(.0009, dt)})`; f.fillRect(0, 0, L, H);
+  f.globalCompositeOperation = 'lighter'; f.lineCap = 'round';
+
+  fusees = fusees.filter(r => {
+    r.t += dt / r.duree;
+    if (r.t >= 1) { eclater(r); return false; }
+    const e = 1 - (1 - r.t) ** 2, x = r.x0 + (r.x - r.x0) * e, y = mer + (r.y - mer) * e;
+    f.fillStyle = '#ffe2a6'; f.beginPath(); f.arc(x, y, 2, 0, 7); f.fill();
+    return true;
+  });
+  const frein = Math.pow(.2, dt);
+  etincelles = etincelles.filter(p => {
+    if ((p.reste -= dt) <= 0) return false;
+    p.px = p.x; p.py = p.y;
+    if (p.bx !== undefined && p.reste > 1.4) { const k = 1 - Math.pow(.02, dt); p.x += (p.bx - p.x) * k; p.y += (p.by - p.y) * k; }
+    else { p.vx *= frein; p.vy = p.vy * frein + p.poids * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    f.globalAlpha = Math.min(1, p.reste / p.vie * 1.8) * (Math.random() < .12 ? .4 : 1);
+    if (p.bx !== undefined) f.globalAlpha *= Math.min(1, dt * 10);   // immobiles, elles s'additionnent : sans ça le doré vire au blanc
+    f.strokeStyle = `hsl(${p.teinte} 100% ${p.clair}%)`; f.lineWidth = p.taille;
+    f.beginPath(); f.moveTo(p.px, p.py); f.lineTo(p.x + .1, p.y); f.stroke();
+    return true;
+  });
+  f.globalAlpha = 1;
+
+  v.globalAlpha = 1; v.drawImage(fond, 0, 0, L, H);
+  v.globalCompositeOperation = 'lighter';
+  eclairs = eclairs.filter(e => {
+    if ((e.reste -= dt) <= 0) return false;
+    const g = v.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r);
+    g.addColorStop(0, `hsl(${e.teinte} 90% 70% / ${Math.min(.35, e.reste * 1.4) * (calme ? .3 : 1)})`); g.addColorStop(1, 'transparent');
+    v.fillStyle = g; v.fillRect(e.x - e.r, e.y - e.r, e.r * 2, e.r * 2);
+    return true;
+  });
+  v.drawImage(feu, 0, 0, L, H);
+  v.globalCompositeOperation = 'source-over';
+  v.drawImage(relief, 0, 0, L, H);
+  /* Reflet dans l'eau : le ciel recopié à l'envers, bande par bande. */
+  const d = vue.width / L, n = 26, h = (H - mer) / n;
+  v.fillStyle = '#050818'; v.fillRect(0, mer, L, H - mer);
+  v.globalAlpha = .5;
+  for (let i = 0; i < n; i++) {
+    const sh = mer / n, sy = mer - (i + 1) * sh, dx = Math.sin(ms / 420 + i * .9) * (1 + i * .35);
+    v.drawImage(vue, 0, sy * d, vue.width, sh * d, dx, mer + i * h, L, h + 1);
+  }
+  v.globalCompositeOperation = 'lighter'; v.globalAlpha = 1;
+  v.save(); v.beginPath(); v.rect(0, mer, L, H - mer); v.clip(); v.drawImage(feu, 0, 0, L, H); v.restore();   // pétards devant l'eau
+  v.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- Commandes ---------- */
+$('ouvrir').onclick = () => {
+  if (parti) return;
+  try { ouvrirSon(); } catch { audio = null; }
+  $('accueil').classList.add('parti');
+  parti = true; attente = 3.6;
+  chapelet();
+  setTimeout(() => tirer(L * .25, H * .3, 'boule'), 700);
+  setTimeout(() => tirer(L * .75, H * .24, 'saule'), 1100);
+  const grand = () => tirer(L / 2, H * .3, 'annee');
+  setTimeout(grand, 2000); setInterval(grand, 22000);
+  setTimeout(() => {
+    $('voeux').innerHTML = '<h1>Bonne année !</h1><p>Santé, bonheur et plein de belles surprises pour 2027.</p><p class="signe">Chris</p>';
+    $('voeux').classList.add('la'); $('barre').classList.add('la');
+  }, 3600);
+};
+vue.addEventListener('pointerdown', e => { if (parti) tirer(e.clientX, Math.min(e.clientY, mer * .85)); });
+$('petards').onclick = chapelet;
+$('son').onclick = () => {
+  sonActif = !sonActif;
+  if (sortie) sortie.gain.value = sonActif ? .8 : 0;
+  $('son').textContent = sonActif ? '🔊 Son' : '🔇 Muet';
+  $('son').setAttribute('aria-pressed', sonActif);
+};
+document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+addEventListener('resize', decor);
+decor(); requestAnimationFrame(image);
+</script>
+</body>
+</html>
