@@ -19,17 +19,14 @@
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; overflow: hidden; background: #070b24; color: #fff4dc; }
   body { font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", Roboto, sans-serif; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
-  #accueil { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 28px;
-    padding: 24px; text-align: center; transition: opacity .6s, visibility .6s; }
-  #accueil.parti { opacity: 0; visibility: hidden; }
-  #accueil p { font-size: clamp(1.15rem, 5vw, 1.5rem); line-height: 1.45; max-width: 20em; text-wrap: balance; }
-  #ouvrir { border: 0; border-radius: 999px; padding: 20px 34px; font-size: clamp(1.15rem, 5vw, 1.4rem); font-weight: 700;
-    color: #2b1200; background: #ffc247; box-shadow: 0 0 0 6px #ffc24733, 0 0 60px #ff9d2e88; animation: pouls 1.8s ease-in-out infinite; }
-  @keyframes pouls { 50% { transform: scale(1.05); } }
+  #activer { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1;
+    width: max-content; max-width: 92vw; min-height: 54px; border: 0; border-radius: 999px; padding: 12px 24px; font-size: 1.1rem; font-weight: 700;
+    color: #2b1200; background: #ffc247; box-shadow: 0 0 0 6px #ffc24733, 0 0 50px #ff9d2e88; animation: pouls 1.8s ease-in-out infinite; }
+  @keyframes pouls { 50% { transform: translateX(-50%) scale(1.05); } }
 
   #voeux { position: fixed; left: 0; right: 0; top: 50%; padding: 0 20px; text-align: center; pointer-events: none;
     opacity: 0; transform: translateY(24px); transition: opacity 1.2s, transform 1.2s; text-shadow: 0 2px 18px #070b24, 0 0 4px #070b24; }
@@ -42,16 +39,13 @@
     justify-content: center; gap: 12px; opacity: 0; visibility: hidden; transition: opacity .8s; }
   #barre.la { opacity: 1; visibility: visible; }
   #barre button { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid #fff4dc55; background: #0b1030cc; font-weight: 600; }
-  @media (prefers-reduced-motion: reduce) { #ouvrir { animation: none; } #voeux { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #activer { animation: none; } #voeux { transition: none; } }
 </style>
 </head>
 <body>
 <canvas id="ciel" aria-hidden="true"></canvas>
 
-<div id="accueil">
-  <p>Chris t'a préparé une petite surprise.<br>Monte le son 🔊</p>
-  <button id="ouvrir">Ouvrir ma surprise 🎁</button>
-</div>
+<button id="activer">🔊 Touche pour le son</button>
 
 <div id="voeux" aria-live="polite"></div>
 
@@ -237,10 +231,7 @@ function image(ms) {
 }
 
 /* ---------- Commandes ---------- */
-$('ouvrir').onclick = () => {
-  if (parti) return;
-  try { ouvrirSon(); } catch { audio = null; }
-  $('accueil').classList.add('parti');
+function lancer() {
   parti = true; attente = 3.6;
   chapelet();
   setTimeout(() => tirer(L * .25, H * .3, 'boule'), 700);
@@ -249,9 +240,18 @@ $('ouvrir').onclick = () => {
   setTimeout(grand, 2000); setInterval(grand, 22000);
   setTimeout(() => {
     $('voeux').innerHTML = '<h1>Bonne année !</h1><p>Santé, bonheur et plein de belles surprises pour 2027.</p><p class="signe">Chris</p>';
-    $('voeux').classList.add('la'); $('barre').classList.add('la');
+    $('voeux').classList.add('la');
   }, 3600);
-};
+}
+/* Les téléphones interdisent le son avant le premier toucher : l'image part seule, le son au premier geste. */
+function activerSon() {
+  if (!$('activer')) return;
+  try { ouvrirSon(); } catch { audio = null; }
+  $('activer').remove(); $('barre').classList.add('la');
+  removeEventListener('click', activerSon);
+  setTimeout(() => { chapelet(); tirer(); tirer(); }, 120);
+}
+addEventListener('click', activerSon);
 vue.addEventListener('pointerdown', e => { if (parti) tirer(e.clientX, Math.min(e.clientY, mer * .85)); });
 $('petards').onclick = chapelet;
 $('son').onclick = () => {
@@ -262,7 +262,7 @@ $('son').onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
 addEventListener('resize', decor);
-decor(); requestAnimationFrame(image);
+decor(); requestAnimationFrame(image); lancer();
 </script>
 </body>
 </html>
