@@ -5,15 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#070b24">
-<meta property="og:title" content="Une petite surprise de Chris 🎁">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://chrisf72.github.io/bonne-annee/">
-<meta property="og:image" content="https://chrisf72.github.io/bonne-annee/cadeau.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Un paquet cadeau sous des feux d'artifice">
-<meta name="twitter:card" content="summary_large_image">
-<meta property="og:description" content="Monte le son et touche l'écran !">
 <title>Une petite surprise de Chris</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
@@ -251,15 +242,16 @@ function image(ms) {
 /* ---------- Commandes ---------- */
 function lancer() {
   parti = true; attente = 2.6;
+  for (const [x, y, teinte] of [[.25, .2, 330], [.76, .26, 200], [.5, .48, 42]]) eclater({ x: L * x, y: H * y, teinte, genre: 'boule' });
   chapelet(); salve();
   setTimeout(() => tirer(L * .25, H * .3, 'boule'), 700);
   setTimeout(() => tirer(L * .75, H * .24, 'saule'), 1100);
   const grand = () => tirer(L / 2, H * .3, 'annee');
-  setTimeout(grand, 2000); setInterval(grand, 15000);
+  setTimeout(grand, 300); setInterval(grand, 15000);
   setTimeout(() => {
     $('voeux').innerHTML = '<h1>Bonne année !</h1><p>Santé, bonheur et plein de belles surprises pour 2027.</p><p class="signe">Chris</p>';
     $('voeux').classList.add('la');
-  }, 3600);
+  }, 1800);
 }
 /* Son dès l'ouverture si le navigateur l'autorise ; sinon il l'interdit jusqu'au premier toucher, n'importe où. */
 function sonPret() {
